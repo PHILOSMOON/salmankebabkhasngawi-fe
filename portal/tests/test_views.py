@@ -443,3 +443,8 @@ class ReportsAndAuditTests(PortalTestBase):
             reverse("profile"), {"full_name": "Rina Baru", "unit": "Bidang Kearsipan", "phone": ""}
         )
         self.assertEqual(self.client.session["user"]["full_name"], "Rina Baru")
+
+    def test_health_endpoint_returns_ok(self):
+        response = self.client.get(reverse("health"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "ok")

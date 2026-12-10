@@ -3,7 +3,8 @@ from functools import wraps
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.http import HttpResponse
+from django.db import connection
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
@@ -663,4 +664,17 @@ def profile(request):
         request,
         "portal/profile.html",
         {"me": me, "page_title": "Profil", "active": "profile"},
+    )
+
+
+def health_check(request):
+    """Lightweight public health check for container orchestration and monitoring."""
+    db_status = "ok"
+    try:
+        connection.ensure_connection()
+    except Exception:  # pragma: no cover - hanya saat DB mati
+        db_status = "error"
+    return JsonResponse(
+        {"status": "ok" if db_status == "ok" else "degraded", "database": db_status},
+        status=200 if db_status == "ok" else 503,
     )

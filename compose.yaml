@@ -1,0 +1,59 @@
+name: arsip-digital-fe
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD harus diisi di .env}
+      POSTGRES_DB: ${DB_NAME:-arsip_fe}
+    volumes:
+      - fe_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  arsip-digital-fe:
+    image: ${IMAGE:-arsip-digital-fe:local}
+    build: .
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY harus diisi di .env}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-*}
+      API_BASE_URL: ${API_BASE_URL:-http://arsip-digital-be:8003/api}
+      API_TIMEOUT: ${API_TIMEOUT:-20}
+      DB_NAME: ${DB_NAME:-arsip_fe}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD harus diisi di .env}
+      DB_HOST: db
+      DB_PORT: "5432"
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+    ports:
+      - "${APP_PORT:-8004}:8004"
+    networks:
+      default:
+      arsip-network:
+        aliases:
+          - arsip-digital-fe
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/health/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  fe_postgres_data:
+
+networks:
+  arsip-network:
+    external: true
